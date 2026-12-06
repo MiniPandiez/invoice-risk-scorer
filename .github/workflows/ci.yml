@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t invoice-risk-scorer .
+      - run: docker run -d -p 8000:8000 invoice-risk-scorer
+      - name: Smoke-test the running API
+        run: |
+          curl --retry 15 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/health
+          curl -fsS -X POST http://localhost:8000/score -H "Content-Type: application/json" \
+            -d '{"customer_id": 1, "amount": 12000, "terms_days": 15, "issue_date": "2025-12-15"}'
