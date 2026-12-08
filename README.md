@@ -40,6 +40,29 @@ Test period: 3,609 invoices, 32.8% paid late.
 
 **Reading the results:** the customer's payment history carries most of the signal. The full model adds only a small improvement over it, and gradient boosting adds nothing further, so the simpler, explainable model is the right choice here. Its other benefit is the explanation returned with each score.
 
+## Experiment: does a neural network help?
+
+**Hypothesis:** a neural network can find non-linear patterns that logistic regression misses, and so rank late invoices better.
+
+**Method:** a two-layer network in PyTorch ([`torch_model.py`](riskscorer/torch_model.py)) with the same features and time-based split. Early stopping uses the latest part of the training period, never the test period. [`experiment.py`](experiment.py) trains five seeds and bootstraps the difference in ROC AUC (using the five-seed average prediction).
+
+| Model | ROC AUC | PR AUC | Brier |
+|---|---|---|---|
+| Neural network (mean of 5 seeds) | 0.784 | 0.648 | 0.171 |
+| Logistic regression | 0.785 | 0.648 | 0.171 |
+
+| ROC AUC difference | 95% bootstrap interval |
+|---|---|
+| Network minus logistic regression | -0.003 to +0.002 |
+| Network minus baseline | +0.003 to +0.012 |
+
+**Result:** the hypothesis is not supported. The network beats the baseline, but shows no measurable improvement over logistic regression, so the explainable model stays in service.
+
+```bash
+pip install -r requirements-torch.txt
+python experiment.py
+```
+
 ## Quick start
 
 ```bash
@@ -49,7 +72,7 @@ pip install -r requirements-dev.txt
 
 python train.py                  # build data, train, write artifacts/
 flask --app riskscorer.api:create_app run --port 8000
-pytest                           # 21 tests
+pytest                           # 25 tests (4 need PyTorch and are skipped without it)
 ```
 
 Or with Docker:
