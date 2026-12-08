@@ -22,7 +22,7 @@ SEEDS = range(5)
 
 
 def auc_difference_interval(labels, first, second, resamples: int = 2000, seed: int = 0):
-    """95% bootstrap interval for ROC AUC(first) - ROC AUC(second) on the same rows."""
+    """ROC AUC(first) - ROC AUC(second) on the same rows, with a 95% bootstrap interval."""
     rng = np.random.default_rng(seed)
     labels, first, second = map(np.asarray, (labels, first, second))
     differences = []
@@ -31,7 +31,10 @@ def auc_difference_interval(labels, first, second, resamples: int = 2000, seed: 
         differences.append(
             roc_auc_score(labels[rows], first[rows]) - roc_auc_score(labels[rows], second[rows])
         )
-    return [float(v) for v in np.percentile(differences, [2.5, 97.5])]
+    return {
+        "estimate": float(roc_auc_score(labels, first) - roc_auc_score(labels, second)),
+        "ci95": [float(v) for v in np.percentile(differences, [2.5, 97.5])],
+    }
 
 
 def main() -> None:
@@ -61,7 +64,7 @@ def main() -> None:
     report["neural_network_roc_auc_std"] = float(np.std([s["roc_auc"] for s in per_seed], ddof=1))
 
     ensemble = np.mean(runs, axis=0)
-    report["roc_auc_difference_95ci"] = {
+    report["roc_auc_difference"] = {
         "network_minus_logistic": auc_difference_interval(
             test["late"], ensemble, predictions["logistic_regression"]),
         "network_minus_baseline": auc_difference_interval(
